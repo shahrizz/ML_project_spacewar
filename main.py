@@ -11,7 +11,11 @@ clock = pygame.time.Clock()
 WHITE = (255, 255, 255)
 BLUE = (100, 200, 255)
 RED = (255, 100, 100)
-BLACK = (0, 0, 0)
+BG = (20, 20, 30)
+
+# Vision settings
+VISION_DISTANCE = 180
+FOV_ANGLE = math.radians(60)
 
 # Ship class
 class Ship:
@@ -23,7 +27,6 @@ class Ship:
         self.vy = 0
         self.color = color
         self.controls = controls
-        self.radius = 10
 
     def update(self, keys):
         if keys[self.controls["left"]]:
@@ -77,6 +80,22 @@ class Bullet:
     def draw(self, surface):
         pygame.draw.circle(surface, WHITE, (int(self.x), int(self.y)), 2)
 
+# Vision cone function
+def draw_vision_cone(surface, x, y, angle):
+    points = [(x, y)]
+
+    steps = 40  # smoother cone
+    start_angle = angle - FOV_ANGLE / 2
+    end_angle = angle + FOV_ANGLE / 2
+
+    for i in range(steps + 1):
+        a = start_angle + (end_angle - start_angle) * i / steps
+        px = x + math.cos(a) * VISION_DISTANCE
+        py = y + math.sin(a) * VISION_DISTANCE
+        points.append((px, py))
+
+    pygame.draw.polygon(surface, (0, 0, 0, 0), points)
+
 # Controls
 p1_controls = {
     "left": pygame.K_a,
@@ -92,17 +111,15 @@ p2_controls = {
     "shoot": pygame.K_RETURN
 }
 
+# Create players
 p1 = Ship(200, 300, BLUE, p1_controls)
 p2 = Ship(600, 300, RED, p2_controls)
 
 bullets = []
 
-VISION_RADIUS = 120
-
 running = True
 while running:
-    screen.fill((20, 20, 30))
-
+    screen.fill(BG)
     keys = pygame.key.get_pressed()
 
     for event in pygame.event.get():
@@ -115,18 +132,19 @@ while running:
             if event.key == p2_controls["shoot"]:
                 bullets.append(Bullet(p2.x, p2.y, p2.angle))
 
-    # Update
+    # Update ships
     p1.update(keys)
     p2.update(keys)
 
+    # Update bullets
     for b in bullets[:]:
         b.update()
         if b.life <= 0:
             bullets.remove(b)
 
-    # Draw world (full)
+    # Draw world
     world = pygame.Surface((WIDTH, HEIGHT))
-    world.fill((20, 20, 30))
+    world.fill(BG)
 
     p1.draw(world)
     p2.draw(world)
@@ -134,13 +152,13 @@ while running:
     for b in bullets:
         b.draw(world)
 
-    # ---- FOG OF WAR ----
+    # ---- FOG OF WAR (VISION CONES) ----
     fog = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     fog.fill((0, 0, 0, 220))
 
-    # cut holes (vision circles)
-    pygame.draw.circle(fog, (0, 0, 0, 0), (int(p1.x), int(p1.y)), VISION_RADIUS)
-    pygame.draw.circle(fog, (0, 0, 0, 0), (int(p2.x), int(p2.y)), VISION_RADIUS)
+    # cut vision cones
+    draw_vision_cone(fog, p1.x, p1.y, p1.angle)
+    draw_vision_cone(fog, p2.x, p2.y, p2.angle)
 
     # Render
     screen.blit(world, (0, 0))
